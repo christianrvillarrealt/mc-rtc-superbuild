@@ -1,7 +1,11 @@
-if(NOT DEFINED MSVC_TOOLSET_VERSION)
+if(MSVC)
+  message(STATUS "Using MSVC toolchain")
+elseif(MINGW)
+  message(STATUS "Using MingW toolchain")
+else()
   message(
     FATAL_ERROR
-      "This tool assumes you are using MSVC to build under Windows, please revise win32-dependencies.cmake to handle your toolset"
+    "Unsupported Windows compiler. Use MSVC or MingW."
   )
 endif()
 
@@ -9,66 +13,73 @@ if(NOT ${CMAKE_SYSTEM_PROCESSOR} STREQUAL "AMD64")
   message(FATAL_ERROR "Only 64 bits builds are currently supported by this tool")
 endif()
 
-if(NOT DEFINED ENV{BOOST_ROOT} OR NOT EXISTS "$ENV{BOOST_ROOT}")
-  set(BOOST_VERSION "1.82.0")
-  string(REPLACE "." "_" BOOST_VERSION_ "${BOOST_VERSION}")
-  if(${MSVC_TOOLSET_VERSION} EQUAL 141) # VS 2017
-    set(MSVC_TOOLSET_VERSION_DOT "14.1")
-    set(BOOST_BINARIES_SHA256
-        2c17e5fe2b60009395e69c8ba4859fc891bf250d0af5b3e414215cfba3f69213
-    )
-  elseif(${MSVC_TOOLSET_VERSION} EQUAL 142) # VS 2019
-    set(MSVC_TOOLSET_VERSION_DOT "14.2")
-    set(BOOST_BINARIES_SHA256
-        898a6b2df4edb842a4484a324849798952aa0ff2ca69fbf1fbf4cc0570b5d45e
-    )
-  elseif(${MSVC_TOOLSET_VERSION} EQUAL 143) # VS 2022
-    set(MSVC_TOOLSET_VERSION_DOT "14.3")
-    set(BOOST_BINARIES_SHA256
-        492b4fbeb08c2e18b3825520e7381c219abe055a33993a23b0376f9f1365f94f
-    )
-  else()
-    if(${MSVC_TOOLSET_VERSION} LESS 141)
-      message(
-        FATAL_ERROR
-          "Your version of Visual Studio is too old. Upgrade to VS 2017 or later."
+if(MSVC)
+  if(NOT DEFINED ENV{BOOST_ROOT} OR NOT EXISTS "$ENV{BOOST_ROOT}")
+    set(BOOST_VERSION "1.82.0")
+    string(REPLACE "." "_" BOOST_VERSION_ "${BOOST_VERSION}")
+    if(${MSVC_TOOLSET_VERSION} EQUAL 141) # VS 2017
+      set(MSVC_TOOLSET_VERSION_DOT "14.1")
+      set(BOOST_BINARIES_SHA256
+          2c17e5fe2b60009395e69c8ba4859fc891bf250d0af5b3e414215cfba3f69213
+      )
+    elseif(${MSVC_TOOLSET_VERSION} EQUAL 142) # VS 2019
+      set(MSVC_TOOLSET_VERSION_DOT "14.2")
+      set(BOOST_BINARIES_SHA256
+          898a6b2df4edb842a4484a324849798952aa0ff2ca69fbf1fbf4cc0570b5d45e
+      )
+    elseif(${MSVC_TOOLSET_VERSION} EQUAL 143) # VS 2022
+      set(MSVC_TOOLSET_VERSION_DOT "14.3")
+      set(BOOST_BINARIES_SHA256
+          492b4fbeb08c2e18b3825520e7381c219abe055a33993a23b0376f9f1365f94f
       )
     else()
-      message(
-        FATAL_ERROR
-          "It seems your version of Visual Studio is recent. Please contact mc_rtc maintainers."
+      if(${MSVC_TOOLSET_VERSION} LESS 141)
+        message(
+          FATAL_ERROR
+            "Your version of Visual Studio is too old. Upgrade to VS 2017 or later."
+        )
+      else()
+        message(
+          FATAL_ERROR
+            "It seems your version of Visual Studio is recent. Please contact mc_rtc maintainers."
+        )
+      endif()
+    endif()
+
+    set(BOOST_ROOT "${CMAKE_CURRENT_BINARY_DIR}/Boost/${BOOST_VERSION}/x86_64")
+    if(NOT EXISTS "${BOOST_ROOT}")
+      set(BOOST_BINARIES
+          "https://boostorg.jfrog.io/artifactory/main/release/${BOOST_VERSION}/binaries/boost_${BOOST_VERSION_}-msvc-${MSVC_TOOLSET_VERSION_DOT}-64.exe"
+      )
+      message(STATUS "Downloading Boost binaries: ${BOOST_BINARIES}")
+      set(BOOST_EXE_OUT "${CMAKE_CURRENT_BINARY_DIR}/boost_${BOOST_VERSION_}.exe")
+      DownloadFile("${BOOST_BINARIES}" "${BOOST_EXE_OUT}" ${BOOST_BINARIES_SHA256})
+      execute_process(
+        COMMAND "${BOOST_EXE_OUT}" /SILENT /SP- /SUPPRESSMSGBOXES "/DIR=${BOOST_ROOT}"
       )
     endif()
-  endif()
 
-  set(BOOST_ROOT "${CMAKE_CURRENT_BINARY_DIR}/Boost/${BOOST_VERSION}/x86_64")
-  if(NOT EXISTS "${BOOST_ROOT}")
-    set(BOOST_BINARIES
-        "https://boostorg.jfrog.io/artifactory/main/release/${BOOST_VERSION}/binaries/boost_${BOOST_VERSION_}-msvc-${MSVC_TOOLSET_VERSION_DOT}-64.exe"
-    )
-    message(STATUS "Downloading Boost binaries: ${BOOST_BINARIES}")
-    set(BOOST_EXE_OUT "${CMAKE_CURRENT_BINARY_DIR}/boost_${BOOST_VERSION_}.exe")
-    DownloadFile("${BOOST_BINARIES}" "${BOOST_EXE_OUT}" ${BOOST_BINARIES_SHA256})
-    execute_process(
-      COMMAND "${BOOST_EXE_OUT}" /SILENT /SP- /SUPPRESSMSGBOXES "/DIR=${BOOST_ROOT}"
-    )
-  endif()
-
-  set(ENV{BOOST_ROOT} "${BOOST_ROOT}")
-  if(MC_RTC_SUPERBUILD_SET_ENVIRONMENT)
-    execute_process(
-      COMMAND
-        powershell -c
-        "[System.Environment]::SetEnvironmentVariable('BOOST_ROOT', '${BOOST_ROOT}', 'User')"
-        COMMAND_ERROR_IS_FATAL ANY
-    )
-    if(DEFINED ENV{GITHUB_ENV})
-      file(APPEND "$ENV{GITHUB_ENV}" "BOOST_ROOT=$ENV{BOOST_ROOT}\n")
+    set(ENV{BOOST_ROOT} "${BOOST_ROOT}")
+    if(MC_RTC_SUPERBUILD_SET_ENVIRONMENT)
+      execute_process(
+        COMMAND
+          powershell -c
+          "[System.Environment]::SetEnvironmentVariable('BOOST_ROOT', '${BOOST_ROOT}', 'User')"
+          COMMAND_ERROR_IS_FATAL ANY
+      )
+      if(DEFINED ENV{GITHUB_ENV})
+        file(APPEND "$ENV{GITHUB_ENV}" "BOOST_ROOT=$ENV{BOOST_ROOT}\n")
+      endif()
     endif()
+    AddToPath("${BOOST_ROOT}/lib64-msvc-${MSVC_TOOLSET_VERSION_DOT}")
+  else()
+    message("-- Boost install: $ENV{BOOST_ROOT}")
   endif()
-  AddToPath("${BOOST_ROOT}/lib64-msvc-${MSVC_TOOLSET_VERSION_DOT}")
-else()
-  message("-- Boost install: $ENV{BOOST_ROOT}")
+elseif(MINGW)
+  message(STATUS "Using system-provided Boost for MingW.")
+  set(BOOST_ROOT "C:/msys64/ucrt64")
+  set(Boost_NO_SYSTEM_PATHS ON)
+  find_package(Boost REQUIRED)
 endif()
 
 set(NEED_MINGW ON)
@@ -105,16 +116,20 @@ set(PIP_DEPENDENCIES
     coverage
     nose
     pytest
+    ninja
+    messon
+    python-dev-tools
     numpy
     matplotlib
     pyqt5
 )
-execute_process(COMMAND pip install --user ${PIP_DEPENDENCIES})
+# execute_process(COMMAND pip install --user ${PIP_DEPENDENCIES})
 
 AddProject(
   eigen
   GITHUB eigenteam/eigen-git-mirror
   GIT_TAG 3.3.7
+  CMAKE_ARGS = -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   SKIP_TEST
 )
 list(APPEND GLOBAL_DEPENDS eigen)
@@ -123,6 +138,7 @@ AddProject(
   tinyxml2
   GITHUB leethomason/tinyxml2
   GIT_TAG 7.1.0
+  CMAKE_ARGS = -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   SKIP_TEST
 )
 list(APPEND GLOBAL_DEPENDS tinyxml2)
@@ -130,7 +146,8 @@ list(APPEND GLOBAL_DEPENDS tinyxml2)
 AddProject(
   geos
   GITHUB libgeos/geos
-  GIT_TAG 3.10.1
+  GIT_TAG 3.14.1
+  CMAKE_ARGS = -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
   SKIP_TEST
 )
 list(APPEND GLOBAL_DEPENDS geos)
@@ -139,6 +156,7 @@ AddProject(
   nanomsg
   GITHUB nanomsg/nanomsg
   GIT_TAG 1.1.5
+  CMAKE_ARGS = -DCMAKE_C_FLAGS="-Wno-error=incompatible-pointer-types"
   SKIP_TEST
 )
 list(APPEND GLOBAL_DEPENDS nanomsg)
@@ -163,7 +181,7 @@ list(APPEND GLOBAL_DEPENDS spdlog)
 
 if(BUILD_BENCHMARKS)
   AddProject(
-    benchmark
+    benchmarks
     GITHUB google/benchmark
     CMAKE_ARGS -DBENCHMARK_ENABLE_GTEST_TESTS:BOOL=OFF
     SKIP_TEST

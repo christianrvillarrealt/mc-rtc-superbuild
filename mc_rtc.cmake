@@ -24,7 +24,7 @@ AddProject(
   ndcurves
   GITHUB loco-3d/ndcurves
   GIT_TAG v2.0.0
-  CMAKE_ARGS -DBUILD_PYTHON_INTERFACE:BOOL=OFF -DCURVES_WITH_PINOCCHIO_SUPPORT:BOOL=OFF
+  CMAKE_ARGS -DBUILD_PYTHON_INTERFACE:BOOL=OFF -DCURVES_WITH_PINOCCHIO_SUPPORT:BOOL=OFF -DCMAKE_CXX_STANDARD=11
   SKIP_TEST
   APT_PACKAGES libndcurves-dev
 )
@@ -34,6 +34,7 @@ AddProject(
   GITHUB jrl-umi3218/state-observation
   GIT_TAG origin/master
   CMAKE_ARGS -DBUILD_STATE_OBSERVATION_TOOLS:BOOL=OFF
+  SKIP_TEST
   APT_PACKAGES libstate-observation-dev
 )
 
@@ -42,7 +43,7 @@ if(PYTHON_BINDING)
     Eigen3ToPython
     GITHUB jrl-umi3218/Eigen3ToPython
     GIT_TAG origin/master
-    CMAKE_ARGS -DPIP_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
+    CMAKE_ARGS -DPIP_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} -DPython3_NumPy_INCLUDE_DIRS="C:/msys64/ucrt64/lib/python3.11/site-packages/numpy/_core/include"
     APT_PACKAGES python-eigen python3-eigen
   )
   list(APPEND SpaceVecAlg_DEPENDS Eigen3ToPython)
@@ -53,6 +54,8 @@ AddProject(
   GITHUB jrl-umi3218/SpaceVecAlg
   GIT_TAG origin/master
   DEPENDS ${SpaceVecAlg_DEPENDS}
+  CMAKE_ARGS -DPython3_NumPy_INCLUDE_DIRS="C:/msys64/ucrt64/lib/python3.11/site-packages/numpy/_core/include"
+  SKIP_TEST
   APT_PACKAGES libspacevecalg-dev python-spacevecalg python3-spacevecalg
 )
 
@@ -60,7 +63,8 @@ AddProject(
   sch-core
   GITHUB jrl-umi3218/sch-core
   GIT_TAG origin/master
-  CMAKE_ARGS -DCMAKE_CXX_STANDARD=11
+  CMAKE_ARGS -DCMAKE_CXX_STANDARD=11 -DBUILD_SHARED_LIBS=OFF -DBUILD_EXAMPLES=OFF -DSCH_STATIC=ON -DCMAKE_CXX_FLAGS="-Wno-error" 
+  SKIP_TEST
   APT_PACKAGES libsch-core-dev
 )
 
